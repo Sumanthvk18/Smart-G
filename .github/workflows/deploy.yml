@@ -2,7 +2,7 @@
 #   backend/migrations/**  -> run migrations on Neon
 #   backend/** (other)     -> check the app imports, then trigger a Render deploy
 #   frontend/**            -> build here, upload to Netlify (15 of 300 free credits per deploy)
-# Pushes that only touch README, qr/ etc. don't start the workflow at all.
+# Pushes that only touch the README etc. don't start the workflow at all.
 # Add [skip ci] to a commit message to skip deploying it.
 # "Run workflow" on the Actions tab deploys everything.
 

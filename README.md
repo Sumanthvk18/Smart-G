@@ -7,7 +7,6 @@ Demo build. It is not an official BBMP application.
 ```
 backend/    FastAPI + PostgreSQL (Render + Neon)
 frontend/   React + Vite (Netlify)
-qr/         script that makes the vehicle QR code
 ```
 
 | URL | Who |
@@ -77,7 +76,7 @@ Netlify forwards `/api/*` to Render, so the browser treats the backend as the sa
 | other `backend/**` | import check, then Render deploy hook |
 | `frontend/**` | build in Actions, then upload to Netlify |
 
-If a migration fails, nothing deploys. Pushes that only change docs or `qr/` don't start the workflow. To deploy everything, open the Actions tab and choose Deploy → Run workflow.
+If a migration fails, nothing deploys. Pushes that only change docs don't start the workflow. To deploy everything, open the Actions tab and choose Deploy → Run workflow.
 
 Repo secrets (Settings → Secrets and variables → Actions):
 
