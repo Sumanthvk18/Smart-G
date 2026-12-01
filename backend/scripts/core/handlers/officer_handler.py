@@ -4,9 +4,12 @@ import io
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from scripts.constants.app_configuration import BASE_URL, OFFICER_EMAIL, OFFICER_PASSWORD
+from scripts.constants.app_configuration import BASE_URL, OFFICER_EMAIL, OFFICER_PASSWORD, PHOTO_URL_SECONDS
 from scripts.constants.app_constants import TIMEZONE, ErrorCodes, failed, success
-from scripts.core.models.officer_model import AddVehicle, DateRange, ListSubmissions, SubmissionFilters
+from scripts.core.models.officer_model import (
+    AddVehicle, DateRange, ListHouseholds, ListSubmissions, SubmissionFilters,
+)
+from scripts.utils import storage
 from scripts.utils.db import get_cursor
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -31,6 +34,7 @@ SUBMISSIONS_HEADER = [
 ]
 
 SEARCH_COLUMNS = ["h.name", "h.meter_no", "h.mobile", "h.street", "h.address", "v.vehicle_no", "s.waste_type"]
+HOUSEHOLD_SEARCH_COLUMNS = ["h.name", "h.meter_no", "h.mobile", "h.street", "h.address"]
 
 
 def today_ist():
@@ -136,7 +140,7 @@ class OfficerHandler:
             total = cur.fetchone()["total"]
             cur.execute(
                 f"""SELECT s.id, s.created_at, s.waste_type, s.lat, s.lng,
-                           h.name, h.meter_no, h.mobile, h.street, h.address,
+                           h.name, h.meter_no, h.mobile, h.family_size, h.street, h.address,
                            v.vehicle_no
                     {FROM_SUBMISSIONS}
                     WHERE {where}
@@ -160,13 +164,50 @@ class OfficerHandler:
             "end_of_records": offset + len(rows) >= total,
         }
 
+    def list_households(self, input_json: ListHouseholds):
+        """All registered households, newest first, with how many submissions each has made."""
+        where, params = "TRUE", []
+        if input_json.search:
+            where = "(" + " OR ".join(f"{col} ILIKE %s" for col in HOUSEHOLD_SEARCH_COLUMNS) + ")"
+            params = [like_pattern(input_json.search)] * len(HOUSEHOLD_SEARCH_COLUMNS)
+        offset = (input_json.page - 1) * input_json.limit
+
+        with get_cursor() as cur:
+            cur.execute(f"SELECT count(*) AS total FROM households h WHERE {where}", params)
+            total = cur.fetchone()["total"]
+            cur.execute(
+                f"""SELECT h.id, h.name, h.mobile, h.meter_no, h.family_size, h.street, h.address, h.created_at,
+                           count(s.id) AS submissions, max(s.created_at) AS last_submission
+                    FROM households h
+                    LEFT JOIN submissions s ON s.household_id = h.id
+                    WHERE {where}
+                    GROUP BY h.id
+                    ORDER BY h.created_at DESC, h.id DESC
+                    LIMIT %s OFFSET %s""",
+                params + [input_json.limit, offset],
+            )
+            rows = cur.fetchall()
+
+        for row in rows:
+            row["created_at"] = row["created_at"].isoformat()
+            if row["last_submission"]:
+                row["last_submission"] = row["last_submission"].isoformat()
+
+        return {
+            "status": "success",
+            "message": "Households fetched" if rows else "No records found",
+            "bodyContent": rows,
+            "total": total,
+            "page": input_json.page,
+        }
+
     def export_submissions(self, input_json: SubmissionFilters):
         """All matching submissions as CSV text (no paging). Returns (csv_text, filename)."""
         where, params = submission_filters(input_json)
         with get_cursor() as cur:
             cur.execute(
                 f"""SELECT s.created_at, s.waste_type, s.lat, s.lng,
-                           h.name, h.mobile, h.meter_no, h.street, h.address, v.vehicle_no
+                           h.name, h.mobile, h.family_size, h.meter_no, h.street, h.address, v.vehicle_no
                     {FROM_SUBMISSIONS}
                     WHERE {where}
                     ORDER BY s.created_at DESC
@@ -178,7 +219,7 @@ class OfficerHandler:
         out = io.StringIO()
         out.write("﻿")  # BOM: Excel then reads Kannada text as UTF-8
         writer = csv.writer(out)
-        writer.writerow(["Date", "Time", "Resident", "Mobile", "Meter No.", "Street", "House address",
+        writer.writerow(["Date", "Time", "Resident", "Mobile", "Family size", "Meter No.", "Street", "House address",
                          "Waste type", "Vehicle", "Latitude", "Longitude", "Map link"])
         for r in rows:
             at = r["created_at"].astimezone(IST)
@@ -186,7 +227,7 @@ class OfficerHandler:
             has_gps = r["lat"] is not None
             writer.writerow([
                 at.strftime("%d-%m-%Y"), at.strftime("%I:%M %p"), r["name"], f"+91 {mobile}",
-                r["meter_no"], r["street"], r["address"], r["waste_type"].capitalize(), r["vehicle_no"],
+                r["family_size"] or "", r["meter_no"], r["street"], r["address"], r["waste_type"].capitalize(), r["vehicle_no"],
                 r["lat"] if has_gps else "", r["lng"] if has_gps else "",
                 f"https://www.google.com/maps?q={r['lat']},{r['lng']}" if has_gps else "",
             ])
@@ -242,9 +283,19 @@ class OfficerHandler:
         return success("Vehicle added", row)
 
     def submission_photo(self, submission_id):
+        """("url", signed link) for photos in the bucket, ("bytes", (data, mime)) for older ones, or None."""
         with get_cursor() as cur:
-            cur.execute("SELECT photo, photo_mime FROM submissions WHERE id = %s", (submission_id,))
+            cur.execute(
+                """SELECT photo_key, photo_mime,
+                          CASE WHEN photo_key IS NULL THEN photo END AS photo
+                   FROM submissions WHERE id = %s""",
+                (submission_id,),
+            )
             row = cur.fetchone()
         if not row:
-            return None, None
-        return bytes(row["photo"]), row["photo_mime"]
+            return None
+        if row["photo_key"]:
+            return "url", storage.signed_url(row["photo_key"], PHOTO_URL_SECONDS)
+        if row["photo"] is None:
+            return None
+        return "bytes", (bytes(row["photo"]), row["photo_mime"])

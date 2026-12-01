@@ -3,11 +3,13 @@ import binascii
 import re
 
 from scripts.constants.app_constants import MAX_PHOTO_BYTES, ErrorCodes, failed, success
-from scripts.core.models.resident_model import AddSubmission, RegisterHousehold
+from scripts.core.models.resident_model import AddSubmission, RegisterHousehold, UpdateHousehold
 from scripts.logging.log_module import logger
+from scripts.utils import storage
 from scripts.utils.db import get_cursor
 
-HOUSEHOLD_COLUMNS = "id, name, meter_no, street, address"
+# The full mobile number is never sent back (anyone can type a meter number); the edit form shows the last 4 digits.
+HOUSEHOLD_COLUMNS = "id, name, meter_no, family_size, street, address, right(mobile, 4) AS mobile_end"
 
 
 def normalise_meter(meter_no):
@@ -63,13 +65,31 @@ class ResidentHandler:
                     ErrorCodes.meter_taken,
                 )
             cur.execute(
-                f"""INSERT INTO households (name, meter_no, mobile, street, address)
-                    VALUES (%s, %s, %s, %s, %s) RETURNING {HOUSEHOLD_COLUMNS}""",
-                (input_json.name, meter_no, input_json.mobile, input_json.street, input_json.address),
+                f"""INSERT INTO households (name, meter_no, mobile, family_size, street, address)
+                    VALUES (%s, %s, %s, %s, %s, %s) RETURNING {HOUSEHOLD_COLUMNS}""",
+                (input_json.name, meter_no, input_json.mobile, input_json.family_size,
+                 input_json.street, input_json.address),
             )
             household = cur.fetchone()
         logger.info(f"Registered household {household['id']}")
         return success("Household registered", household)
+
+    def update_household(self, input_json: UpdateHousehold):
+        """Edit from the handover screen. The meter number can't change; an empty mobile keeps the old one."""
+        with get_cursor() as cur:
+            cur.execute(
+                f"""UPDATE households
+                    SET name = %s, family_size = %s, street = %s, address = %s, mobile = coalesce(%s, mobile)
+                    WHERE id = %s
+                    RETURNING {HOUSEHOLD_COLUMNS}""",
+                (input_json.name, input_json.family_size, input_json.street, input_json.address,
+                 input_json.mobile, input_json.household_id),
+            )
+            household = cur.fetchone()
+        if not household:
+            return failed("Household not found", ErrorCodes.household_not_found)
+        logger.info(f"Updated household {household['id']}")
+        return success("Household updated", household)
 
     def household_by_meter(self, meter_no):
         with get_cursor() as cur:
@@ -99,11 +119,24 @@ class ResidentHandler:
             cur.execute("SELECT id FROM households WHERE id = %s", (input_json.household_id,))
             if not cur.fetchone():
                 return failed("Household not found", ErrorCodes.household_not_found)
-            cur.execute(
-                """INSERT INTO submissions (household_id, vehicle_id, waste_type, photo, photo_mime, lat, lng)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at""",
-                (input_json.household_id, vehicle["id"], input_json.waste_type, photo, mime, lat, lng),
-            )
-            row = cur.fetchone()
+
+            # Photo goes to the bucket; the row keeps only its key.
+            key = None
+            if storage.enabled():
+                key = storage.new_key(mime)
+                storage.upload(key, photo, mime)
+            try:
+                cur.execute(
+                    """INSERT INTO submissions
+                           (household_id, vehicle_id, waste_type, photo, photo_key, photo_mime, lat, lng)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at""",
+                    (input_json.household_id, vehicle["id"], input_json.waste_type,
+                     None if key else photo, key, mime, lat, lng),
+                )
+                row = cur.fetchone()
+            except Exception:
+                if key:
+                    storage.delete_quietly(key)
+                raise
         logger.info(f"Submission {row['id']} from household {input_json.household_id} ({len(photo)} bytes)")
         return success("Submission saved", {"id": row["id"], "created_at": row["created_at"].isoformat()})

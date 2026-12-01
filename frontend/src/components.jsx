@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { waitForServer } from './api'
 import { useLang } from './i18n'
 
@@ -16,9 +16,12 @@ const paths = {
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   chevron: 'M6 9l6 6 6-6',
   left: 'M15 6l-6 6 6 6',
+  first: 'M12 6l-6 6 6 6M18 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   logout: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  zoomIn: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6M11 8v6',
+  zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   filter: 'M4 7h16M7 12h10M10 17h4',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
@@ -69,10 +72,14 @@ export function Header({ wide, onLogout }) {
 // Officer tabs, with page controls (e.g. the date filter) on the right.
 export function OfficerTabs({ children }) {
   const { t } = useLang()
+  // The households screen opens from the dashboard, so the dashboard tab stays selected there.
+  const onHouseholds = useLocation().pathname.startsWith('/officer/households')
   return (
     <div className="tabs-bar">
       <nav className="tabs">
-        <NavLink end to="/officer">{t('dashboard')}</NavLink>
+        <NavLink end to="/officer" className={({ isActive }) => (isActive || onHouseholds ? 'active' : '')}>
+          {t('dashboard')}
+        </NavLink>
         <NavLink to="/officer/vehicles">{t('vehiclesTab')}</NavLink>
       </nav>
       {children}

@@ -5,6 +5,7 @@ class Endpoints:
     vehicle_details = "/vehicle_details"
     register_household = "/register_household"
     household_by_meter = "/household_by_meter"
+    update_household = "/update_household"
     add_submission = "/add_submission"
 
     # officer
@@ -12,6 +13,7 @@ class Endpoints:
     officer_logout = "/officer_logout"
     dashboard_summary = "/dashboard_summary"
     list_submissions = "/list_submissions"
+    list_households = "/list_households"
     submission_calendar = "/submission_calendar"
     submission_photo = "/submission_photo/{submission_id}"
     export_submissions = "/export_submissions"

@@ -35,6 +35,13 @@ class ListSubmissions(SubmissionFilters):
     limit: int = Field(default=20, ge=1, le=100)
 
 
+class ListHouseholds(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    search: Optional[str] = Field(default=None, max_length=100)
+    page: int = Field(default=1, ge=1)
+    limit: int = Field(default=20, ge=1, le=100)
+
+
 class AddVehicle(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     vehicle_no: str = Field(min_length=4, max_length=20, pattern=r"^[A-Za-z0-9 -]+$")

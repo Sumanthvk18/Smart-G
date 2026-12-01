@@ -1,63 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, AuthError } from '../api'
 import { Icon, Notice, OfficerTabs, Spinner } from '../components'
 import DateRangePicker, { todayKey } from '../DateRangePicker'
 import { useLang } from '../i18n'
+import {
+  formatMobile, formatTime, PageButtons, PageSizePicker, PAGE_SIZES, rich, useDebounced, useIsPhone,
+} from '../listing'
+import PhotoViewer from '../PhotoViewer'
 
 const WASTE_TYPES = ['wet', 'dry', 'mixed']
-const PAGE_SIZES = [10, 20, 50, 100]
-const ROW_HEIGHT = 61
 const NO_FILTERS = { waste_type: '', gps: '', street: '', vehicle_no: '' }
-const PHONE = '(max-width: 640px)'
-
-// "Auto": as many rows as fit the screen height, between 10 and 50.
-const autoPageSize = () => Math.min(50, Math.max(10, Math.floor((window.innerHeight - 220) / ROW_HEIGHT)))
-
-// 1 … 4 5 6 … 12
-function pageNumbers(page, total) {
-  const pages = [...new Set([1, page - 1, page, page + 1, total])].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b)
-  return pages.flatMap((p, i) => {
-    const gap = i ? p - pages[i - 1] : 1
-    if (gap === 2) return [p - 1, p] // a single hidden page: just show it
-    return gap > 2 ? ['…', p] : [p]
-  })
-}
-
-// Fill a translated template, making the values bold: 'Showing {from}–{to} of {total}'
-function rich(template, vars) {
-  return template.split(/(\{\w+\})/).map((part, i) => {
-    const key = part.match(/^\{(\w+)\}$/)?.[1]
-    return key ? <strong key={i}>{vars[key]}</strong> : part
-  })
-}
-
-const formatTime = (iso, withDate) =>
-  new Date(iso).toLocaleString('en-IN', {
-    ...(withDate && { day: 'numeric', month: 'short' }),
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  })
-
-function useDebounced(value, ms = 300) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return debounced
-}
-
-function useIsPhone() {
-  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches)
-  useEffect(() => {
-    const query = window.matchMedia(PHONE)
-    const onChange = () => setPhone(query.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return phone
-}
 
 export default function Dashboard({ onAuthed, onLoggedOut }) {
   const { t } = useLang()
@@ -68,12 +21,11 @@ export default function Dashboard({ onAuthed, onLoggedOut }) {
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState('auto')
-  const [autoSize] = useState(autoPageSize)
-  const limit = pageSize === 'auto' ? autoSize : pageSize
+  const [limit, setLimit] = useState(PAGE_SIZES[0])
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const navigate = useNavigate()
   const searchQuery = useDebounced(search.trim())
 
   // Same filters for the list and the CSV export.
@@ -195,7 +147,7 @@ export default function Dashboard({ onAuthed, onLoggedOut }) {
       {error && <Notice>{t('genericError')}</Notice>}
 
       <div className="stats">
-        <Stat label={t('households')} value={summary.households} />
+        <Stat label={t('households')} value={summary.households} onClick={() => navigate('/officer/households')} />
         <Stat label={t('submissions')} value={summary.submissions}
           sub={t('householdsCovered', { n: summary.households_covered })} />
         <Stat label={t('withGps')} value={summary.with_gps}
@@ -292,40 +244,10 @@ export default function Dashboard({ onAuthed, onLoggedOut }) {
 
         {list && list.total > 0 && (
           <div className="pager">
-            <div className="pager-info">
-              <span className="pager-showing">{rich(t('showing'), { from, to, total: list.total })}</span>
-              {!phone && (
-                <label className="pager-size">
-                  <span>{t('rowsPerPage')}</span>
-                  <select value={pageSize} onChange={(e) => {
-                    setPageSize(e.target.value === 'auto' ? 'auto' : Number(e.target.value))
-                    setPage(1)
-                  }}>
-                    <option value="auto">{t('auto')}</option>
-                    {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-            {totalPages > 1 && (
-              <nav className="pager-pages" aria-label={t('pagination')}>
-                <button className="page-btn" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label={t('prev')}>
-                  <Icon name="left" size={16} />
-                </button>
-                {pageNumbers(page, totalPages).map((p, i) => p === '…'
-                  ? <span key={`gap${i}`} className="page-gap">…</span>
-                  : (
-                    <button key={p} className={`page-btn ${p === page ? 'on' : ''}`} onClick={() => setPage(p)}
-                      aria-current={p === page ? 'page' : undefined}>
-                      {p}
-                    </button>
-                  ))}
-                <button className="page-btn" disabled={page === totalPages} onClick={() => setPage(page + 1)} aria-label={t('next')}>
-                  <Icon name="right" size={16} />
-                </button>
-              </nav>
-            )}
-            <button className="btn btn-secondary btn-small export-btn" onClick={exportCsv} disabled={exporting}>
+            <span className="pager-showing">{rich(t('showing'), { from, to, total: list.total })}</span>
+            {!phone && <PageSizePicker value={limit} onChange={(n) => { setLimit(n); setPage(1) }} />}
+            <PageButtons page={page} totalPages={totalPages} onChange={setPage} />
+            <button className="btn btn-secondary btn-small" onClick={exportCsv} disabled={exporting}>
               <Icon name="download" size={16} />{exporting ? t('exporting') : t('exportCsv')}
             </button>
           </div>
@@ -478,11 +400,13 @@ function Details({ row, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const mobile = row.mobile.replace(/\D/g, '').slice(-10) // older rows may hold "+91 …"
+  const [viewing, setViewing] = useState(false)
+  const mobile = formatMobile(row.mobile)
   const items = [
     [t('col_time'), new Date(row.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })],
     [t('col_name'), row.name],
-    [t('mobile'), <a href={`tel:+91${mobile}`}>+91 {mobile}</a>],
+    [t('mobile'), <a href={`tel:${mobile.replace(' ', '')}`}>{mobile}</a>],
+    [t('familySize'), row.family_size ?? '—'],
     [t('col_meter_no'), row.meter_no],
     [t('col_street'), row.street],
     [t('address'), row.address],
@@ -496,21 +420,31 @@ function Details({ row, onClose }) {
   ]
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={t('details')} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{t('details')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button>
-        </div>
-        <div className="modal-body">
-          <img className="modal-photo" src={row.photo_url} alt="" />
-          <dl className="details">
-            {items.map(([k, v]) => (
-              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-            ))}
-          </dl>
+    <>
+      <div className="modal-backdrop" onClick={onClose}>
+        <div className="modal" role="dialog" aria-modal="true" aria-label={t('details')} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-head">
+            <h2>{t('details')}</h2>
+            <button className="icon-btn" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button>
+          </div>
+          <div className="modal-body">
+            <div className="photo-wrap">
+              <img className="modal-photo" src={row.photo_url} alt="" />
+              <button type="button" className="photo-open" onClick={() => setViewing(true)} aria-label={t('viewPhoto')}
+                title={t('viewPhoto')}>
+                <Icon name="eye" size={18} />
+              </button>
+            </div>
+            <dl className="details">
+              {items.map(([k, v]) => (
+                <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+          </div>
         </div>
       </div>
-    </div>
+      {/* Outside the backdrop, so clicks in the viewer don't close the details */}
+      {viewing && <PhotoViewer src={row.photo_url} onClose={() => setViewing(false)} />}
+    </>
   )
 }

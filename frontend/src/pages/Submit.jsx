@@ -45,7 +45,7 @@ function useLocation() {
   return [loc, request]
 }
 
-export default function Submit({ vehicle, household, onChangeHousehold }) {
+export default function Submit({ vehicle, household, onChangeHousehold, onEditHousehold }) {
   const { t } = useLang()
   const fileInput = useRef(null)
   const [waste, setWaste] = useState('')
@@ -113,11 +113,16 @@ export default function Submit({ vehicle, household, onChangeHousehold }) {
       <div className="household">
         <div className="household-head">
           <span className="label">{t('household')}</span>
-          <button type="button" className="link-btn" onClick={onChangeHousehold}>{t('change')}</button>
+          <span className="household-actions">
+            <button type="button" className="link-btn" onClick={onEditHousehold}>{t('edit')}</button>
+            <button type="button" className="link-btn" onClick={onChangeHousehold}>{t('change')}</button>
+          </span>
         </div>
         <dl>
           <div><dt>{t('name')}</dt><dd>{household.name}</dd></div>
           <div><dt>{t('col_meter_no')}</dt><dd>{household.meter_no}</dd></div>
+          <div><dt>{t('mobile')}</dt><dd>{household.mobile_end ? `+91 ••••• •${household.mobile_end}` : '—'}</dd></div>
+          <div><dt>{t('familySize')}</dt><dd>{household.family_size ?? '—'}</dd></div>
           <div><dt>{t('col_street')}</dt><dd>{household.street}</dd></div>
           <div><dt>{t('address')}</dt><dd>{household.address}</dd></div>
         </dl>

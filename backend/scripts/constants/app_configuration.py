@@ -24,7 +24,10 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() == "true"
 # Only needed if the frontend calls the API directly instead of via the Netlify proxy.
 ALLOW_ORIGINS = [o.strip() for o in os.environ.get("ALLOW_ORIGINS", "").split(",") if o.strip()]
 
-DEMO_VEHICLE_CODE = os.environ.get("DEMO_VEHICLE_CODE", "V1")
-DEMO_VEHICLE_NO = os.environ.get("DEMO_VEHICLE_NO", "KA 01 AB 1234")
-
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+
+# Neon Object Storage bucket for submission photos (plus the AWS_* settings boto3 reads).
+# Leave unset to keep photos in Postgres.
+PHOTO_BUCKET = os.environ.get("PHOTO_BUCKET", "")
+# How long a photo link given to the officer's browser stays valid.
+PHOTO_URL_SECONDS = 3600

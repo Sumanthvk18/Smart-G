@@ -4,6 +4,7 @@ import { api } from './api'
 import { Header, Icon, ServerGate } from './components'
 import { LangProvider, useLang } from './i18n'
 import Dashboard from './pages/Dashboard'
+import Households from './pages/Households'
 import OfficerLogin from './pages/OfficerLogin'
 import Scan from './pages/Scan'
 import Vehicles from './pages/Vehicles'
@@ -27,6 +28,7 @@ function Officer({ officer, setOfficer }) {
   return (
     <Routes>
       <Route path="vehicles" element={<Vehicles {...session} />} />
+      <Route path="households" element={<Households {...session} />} />
       <Route path="*" element={<Dashboard {...session} />} />
     </Routes>
   )

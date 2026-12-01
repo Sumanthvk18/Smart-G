@@ -5,7 +5,7 @@ from pathlib import Path
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from scripts.constants.app_configuration import DATABASE_URL, DEMO_VEHICLE_CODE, DEMO_VEHICLE_NO
+from scripts.constants.app_configuration import DATABASE_URL
 from scripts.logging.log_module import logger
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
@@ -57,16 +57,13 @@ def run_migrations():
 
 
 def init_db(retries=5):
-    """Apply pending migrations and add the demo vehicle. Retries because Neon may be waking up."""
+    """Apply pending migrations. Retries because Neon may be waking up.
+
+    No vehicles are created here: officers add them in Vehicles & QR.
+    """
     for attempt in range(1, retries + 1):
         try:
             run_migrations()
-            with get_cursor() as cur:
-                cur.execute(
-                    "INSERT INTO vehicles (code, vehicle_no) VALUES (%s, %s) "
-                    "ON CONFLICT (code) DO UPDATE SET vehicle_no = EXCLUDED.vehicle_no",
-                    (DEMO_VEHICLE_CODE, DEMO_VEHICLE_NO),
-                )
             logger.info("Database ready")
             return True
         except psycopg2.OperationalError as e:

@@ -11,7 +11,7 @@ import Submit from './Submit'
 export default function Scan() {
   const { code } = useParams()
   const { t } = useLang()
-  const [step, setStep] = useState('loading') // loading | invalid | error | meter | register | submit
+  const [step, setStep] = useState('loading') // loading | invalid | error | meter | register | submit | edit
   const [vehicle, setVehicle] = useState(null)
   const [household, setHousehold] = useState(null)
   const [newMeter, setNewMeter] = useState('')
@@ -69,7 +69,11 @@ export default function Scan() {
         <Register meter={newMeter} onDone={selectHousehold} onBack={() => setStep('meter')} />
       )}
       {step === 'submit' && (
-        <Submit vehicle={vehicle} household={household} onChangeHousehold={() => setStep('meter')} />
+        <Submit vehicle={vehicle} household={household} onChangeHousehold={() => setStep('meter')}
+          onEditHousehold={() => setStep('edit')} />
+      )}
+      {step === 'edit' && (
+        <Register household={household} onDone={selectHousehold} onBack={() => setStep('submit')} />
       )}
     </>
   )

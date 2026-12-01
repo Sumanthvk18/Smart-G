@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from scripts.constants.app_configuration import BASE_URL, COOKIE_NAME, COOKIE_SECURE, SESSION_HOURS
 from scripts.constants.app_constants import Endpoints, ErrorCodes, ServiceTags, failed, success
@@ -7,6 +7,7 @@ from scripts.core.handlers.officer_handler import OfficerHandler
 from scripts.core.models.officer_model import (
     AddVehicle,
     DashboardSummary,
+    ListHouseholds,
     ListSubmissions,
     OfficerLogin,
     SubmissionCalendar,
@@ -54,6 +55,11 @@ def list_submissions(input_json: ListSubmissions, officer=Depends(officer_requir
     return handler.list_submissions(input_json)
 
 
+@OfficerService.post(Endpoints.list_households)
+def list_households(input_json: ListHouseholds, officer=Depends(officer_required)):
+    return handler.list_households(input_json)
+
+
 @OfficerService.post(Endpoints.export_submissions)
 def export_submissions(input_json: SubmissionFilters, officer=Depends(officer_required)):
     text, filename = handler.export_submissions(input_json)
@@ -77,9 +83,15 @@ def add_vehicle(input_json: AddVehicle, officer=Depends(officer_required)):
 
 
 # GET, because an <img> tag can't send a POST.
+# Photos in the bucket: redirect to a short-lived signed link, so the image loads straight
+# from storage. The browser may reuse the redirect for 50 minutes; the link is valid for 60.
 @OfficerService.get(Endpoints.submission_photo)
 def submission_photo(submission_id: int, officer=Depends(officer_required)):
-    photo, mime = handler.submission_photo(submission_id)
-    if photo is None:
+    found = handler.submission_photo(submission_id)
+    if found is None:
         raise HTTPException(status_code=404, detail="Photo not found")
+    kind, value = found
+    if kind == "url":
+        return RedirectResponse(value, status_code=302, headers={"Cache-Control": "private, max-age=3000"})
+    photo, mime = value
     return Response(content=photo, media_type=mime, headers={"Cache-Control": "private, max-age=86400"})
