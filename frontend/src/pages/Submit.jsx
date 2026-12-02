@@ -3,7 +3,7 @@ import { api } from '../api'
 import { Icon, Notice } from '../components'
 import { useLang } from '../i18n'
 
-const WASTE_TYPES = ['wet', 'dry', 'mixed']
+const WASTE_TYPES = ['wet', 'dry', 'sanitary']
 
 // Resize to max 1280px and re-encode as JPEG (~150–250 KB) before upload.
 async function compressPhoto(file, maxSide = 1280, quality = 0.72) {

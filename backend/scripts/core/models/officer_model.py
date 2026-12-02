@@ -24,7 +24,7 @@ class DashboardSummary(DateRange):
 class SubmissionFilters(DateRange):
     model_config = ConfigDict(str_strip_whitespace=True)
     search: Optional[str] = Field(default=None, max_length=100)
-    waste_type: Optional[Literal["wet", "dry", "mixed"]] = None
+    waste_type: Optional[Literal["wet", "dry", "sanitary"]] = None
     gps: Optional[Literal["with", "without"]] = None
     street: Optional[str] = Field(default=None, max_length=100)
     vehicle_no: Optional[str] = Field(default=None, max_length=20)

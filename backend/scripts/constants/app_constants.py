@@ -33,7 +33,7 @@ class TableNames:
 
 
 class WasteTypes:
-    all = ["wet", "dry", "mixed"]
+    all = ["wet", "dry", "sanitary"]
 
 
 class ErrorCodes:

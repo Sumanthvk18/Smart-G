@@ -9,7 +9,7 @@ import {
 } from '../listing'
 import PhotoViewer from '../PhotoViewer'
 
-const WASTE_TYPES = ['wet', 'dry', 'mixed']
+const WASTE_TYPES = ['wet', 'dry', 'sanitary']
 const NO_FILTERS = { waste_type: '', gps: '', street: '', vehicle_no: '' }
 
 export default function Dashboard({ onAuthed, onLoggedOut }) {

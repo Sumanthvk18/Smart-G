@@ -59,7 +59,7 @@ class AddSubmission(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     household_id: int
     vehicle_code: str = Field(min_length=1, max_length=20)
-    waste_type: Literal["wet", "dry", "mixed"]
+    waste_type: Literal["wet", "dry", "sanitary"]
     photo: str = Field(min_length=1, max_length=3_000_000)  # base64, optionally as a data URL
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lng: Optional[float] = Field(default=None, ge=-180, le=180)

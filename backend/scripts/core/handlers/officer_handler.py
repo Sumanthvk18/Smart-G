@@ -94,7 +94,7 @@ class OfficerHandler:
                            count(*) FILTER (WHERE s.lat IS NULL)           AS no_gps,
                            count(*) FILTER (WHERE s.waste_type = 'wet')    AS wet,
                            count(*) FILTER (WHERE s.waste_type = 'dry')    AS dry,
-                           count(*) FILTER (WHERE s.waste_type = 'mixed')  AS mixed
+                           count(*) FILTER (WHERE s.waste_type = 'sanitary') AS sanitary
                     FROM submissions s
                     WHERE {in_range}""",
                 (start, end),
